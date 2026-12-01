@@ -1,0 +1,33 @@
+// ============================================================
+//  REGLAS DE FIRESTORE PARA EL BUZÓN  (Firebase > Firestore Database > Reglas)
+//  Pegá estas dos partes DENTRO de:  match /databases/{database}/documents { ... }
+//  y reemplazá PEGAR_AQUI_TU_ID por tu ID de administrador
+//  (se ve en el juego: PIN de administrador > Buzón de jugadores).
+// ============================================================
+
+// --- Parte 1: función (arriba, junto a las otras reglas) ---
+function esAdminBuzon() {
+  return request.auth != null && request.auth.uid in ['PEGAR_AQUI_TU_ID'];
+}
+
+// --- Parte 2: colección buzon ---
+match /buzon/{jugador} {
+  // el jugador lee lo suyo; el administrador lee todo
+  allow read: if request.auth != null && (request.auth.uid == jugador || esAdminBuzon());
+  // el jugador solo puede dejar su resumen (sin otros campos); el administrador, cualquiera
+  allow create, update: if esAdminBuzon()
+    || (request.auth != null && request.auth.uid == jugador
+        && request.resource.data.keys().hasOnly(['n', 'id', 'ult', 't', 'nuevo', 'v', 'c'])
+        && request.resource.data.nuevo == true);
+
+  match /mensajes/{mensaje} {
+    allow read: if request.auth != null && (request.auth.uid == jugador || esAdminBuzon());
+    allow create: if (esAdminBuzon() && request.resource.data.de == 'admin'
+      || (request.auth != null && request.auth.uid == jugador
+          && request.resource.data.de == 'jugador'
+          && request.resource.data.txt is string
+          && request.resource.data.txt.size() > 0
+          && request.resource.data.txt.size() <= 300);
+    allow update, delete: if false;
+  }
+}
